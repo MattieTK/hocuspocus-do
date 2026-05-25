@@ -1,0 +1,35 @@
+diff --git a/dist/hocuspocus-server.esm.js b/dist/hocuspocus-server.esm.js
+index 8e6668688351be2832f43152ad9443962e66e8d0..9aa02d31024c2b54a118dc3b310072ab99d1a5a1 100644
+--- a/dist/hocuspocus-server.esm.js
++++ b/dist/hocuspocus-server.esm.js
+@@ -8,9 +8,14 @@ import * as Y from "yjs";
+ import { Doc, applyUpdate, encodeStateAsUpdate } from "yjs";
+ import { Mutex } from "async-mutex";
+ import crypto from "node:crypto";
+-import { URLSearchParams as URLSearchParams$1 } from "node:url";
+-import { createServer } from "node:http";
+-import crossws from "crossws/adapters/node";
++const URLSearchParams$1 = globalThis.URLSearchParams;
++// Patched for Cloudflare Workers/workerd: these are only used by the Node
++// `Server` class, which is never instantiated in a Durable Object deployment.
++// workerd's `node:http` has no `createServer` export and `crossws/adapters/node`
++// pulls in Node-only APIs, so neutralise the imports. The `Server` class
++// remains defined but unused; calling it would throw, which is intended.
++const createServer = undefined;
++const crossws = undefined;
+ import kleur from "kleur";
+ 
+ //#region packages/server/src/IncomingMessage.ts
+diff --git a/src/DirectConnection.ts b/src/DirectConnection.ts
+index a97cdd4544586871a9690b270da693ef0ecd8743..43eae7adb3a86b51d958bf32653a66d2a0f01bc2 100644
+--- a/src/DirectConnection.ts
++++ b/src/DirectConnection.ts
+@@ -1,4 +1,7 @@
+-import { URLSearchParams } from "node:url";
++// Patched for Cloudflare Workers/workerd: workerd's ESM `node:url` does not
++// expose a named `URLSearchParams` export. It is a runtime global, so use that
++// instead. Harmless on Node (also a global there).
++const URLSearchParams = globalThis.URLSearchParams;
+ import type Document from "./Document.ts";
+ import type { Hocuspocus } from "./Hocuspocus.ts";
+ import type {

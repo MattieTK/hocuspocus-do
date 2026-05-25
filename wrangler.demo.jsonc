@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Config for the TipTap demo. Kept separate from wrangler.jsonc so the test
+  // suite (which reads wrangler.jsonc) doesn't depend on the built ./public
+  // assets existing. Run `pnpm demo` to build the frontend and serve it.
+  "name": "hocuspocus-do-demo",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Static frontend (built by `vite build`). Requests that don't match an asset
+  // — including the /rooms/* WebSocket upgrades — are forwarded to the Worker.
+  "assets": { "directory": "./public" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "HOCUSPOCUS", "class_name": "HocuspocusDurableObject" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["HocuspocusDurableObject"]
+    }
+  ]
+}

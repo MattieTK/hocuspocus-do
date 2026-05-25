@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hocuspocus-do",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "HOCUSPOCUS", "class_name": "HocuspocusDurableObject" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      // SQLite-backed Durable Object: the current default backend, available on
+      // the free plan, and exposing ctx.storage.sql for future persistence.
+      "new_sqlite_classes": ["HocuspocusDurableObject"]
+    }
+  ]
+}

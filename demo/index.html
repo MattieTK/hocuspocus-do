@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hocuspocus on Durable Objects — TipTap demo</title>
+    <style>
+      :root {
+        --border: #d7d7dc;
+        --muted: #6b6b73;
+        --bg: #fafafa;
+        --accent: #2d6cdf;
+      }
+      * { box-sizing: border-box; }
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        margin: 0;
+        background: var(--bg);
+        color: #18181b;
+      }
+      header {
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--border);
+        background: #fff;
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+      header .meta { font-size: 13px; color: var(--muted); }
+      header code {
+        background: #f1f1f4;
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 24px; }
+      .status-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+      .dot {
+        width: 9px; height: 9px; border-radius: 50%;
+        background: #c9c9cf; display: inline-block;
+      }
+      .dot.connected { background: #e0a800; }
+      .dot.synced { background: #2f9e44; }
+      .editor {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        min-height: 320px;
+        padding: 16px 18px;
+      }
+      .editor:focus-within { border-color: var(--accent); }
+      .ProseMirror { outline: none; min-height: 288px; line-height: 1.55; }
+      .ProseMirror p { margin: 0 0 0.6em; }
+      /* Placeholder shown when the document is empty */
+      .ProseMirror p.is-editor-empty:first-child::before {
+        content: attr(data-placeholder);
+        float: left;
+        color: #adadb3;
+        pointer-events: none;
+        height: 0;
+      }
+      /* Remote collaboration cursors (y-prosemirror) */
+      .collaboration-cursor__caret {
+        position: relative;
+        margin-left: -1px; margin-right: -1px;
+        border-left: 1px solid #0d0d0d; border-right: 1px solid #0d0d0d;
+        word-break: normal; pointer-events: none;
+      }
+      .collaboration-cursor__label {
+        position: absolute; top: -1.4em; left: -1px;
+        font-size: 11px; font-weight: 600; line-height: 1;
+        color: #fff; padding: 2px 6px; border-radius: 4px 4px 4px 0;
+        white-space: nowrap; user-select: none;
+      }
+      .hint {
+        margin-top: 16px; font-size: 13px; color: var(--muted);
+        line-height: 1.5;
+      }
+      /* DO inspector accordion */
+      .inspector { margin-top: 16px; }
+      .inspector details {
+        border: 1px solid var(--border); border-radius: 8px; background: #fff;
+      }
+      .inspector details.ins-root { overflow: hidden; }
+      .inspector summary {
+        cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600;
+        user-select: none; list-style-position: inside;
+      }
+      .inspector summary:hover { background: #f7f7f9; }
+      .inspector .badge {
+        font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px;
+      }
+      .inspector summary code {
+        background: #f1f1f4; padding: 1px 6px; border-radius: 4px;
+        font-size: 12px; font-weight: 600;
+      }
+      .inspector .ins-doc { margin: 0 12px 12px; }
+      .inspector .ins-empty { margin: 0 14px 12px; font-size: 13px; color: var(--muted); }
+      .inspector .field { padding: 0 14px 12px; }
+      .inspector .field-label {
+        font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+        color: var(--muted); margin-bottom: 4px;
+      }
+      .inspector pre {
+        margin: 0; background: #1118270a; border: 1px solid var(--border);
+        border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.45;
+        overflow: auto; max-height: 220px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .actions { margin-left: auto; display: flex; gap: 8px; }
+      button {
+        font: inherit; font-size: 13px; cursor: pointer;
+        padding: 6px 12px; border-radius: 6px;
+        border: 1px solid var(--border); background: #fff; color: #18181b;
+      }
+      button:hover { border-color: var(--accent); color: var(--accent); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.primary:hover { background: #245bc0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Hocuspocus on Durable Objects</h1>
+      <span class="meta">TipTap + Yjs · room <code id="room">…</code></span>
+      <div class="actions">
+        <button id="copy-link" type="button">Copy link</button>
+        <button id="new-room" class="primary" type="button">New room</button>
+      </div>
+    </header>
+    <main>
+      <div class="status-row">
+        <span class="dot" id="dot"></span>
+        <span id="status">connecting…</span>
+        <span id="peers"></span>
+      </div>
+      <div class="editor"><div id="editor"></div></div>
+      <section id="inspector" class="inspector"></section>
+      <p class="hint">
+        Hit <strong>New room</strong> for a fresh space, then <strong>Copy
+        link</strong> and open it in another tab or browser — edits sync live
+        through a Cloudflare Durable Object. Each room is its own DO; you can
+        also set one with <code>?room=name</code>. Expand
+        <strong>Durable Object contents</strong> above to watch the DO's
+        server-side state update as you edit.
+      </p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
