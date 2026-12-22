@@ -81,6 +81,60 @@ const provider = new HocuspocusProvider({
 });
 ```
 
+## Persistence
+
+Each document is saved to its Durable Object's own SQLite database, so an idle
+room comes back after the object is evicted or restarted. This is on by default
+and needs no setup.
+
+To add your own hooks or extensions, subclass the Durable Object and export your
+class from the Worker in its place. Persistence stays on:
+
+```ts
+import { HocuspocusDurableObject as Base } from "./HocuspocusDurableObject.ts";
+
+export class HocuspocusDurableObject extends Base {
+  constructor(state: DurableObjectState, env: unknown) {
+    super(state, env, {
+      // Runs after the saved document has loaded.
+      async onLoadDocument({ document }) {
+        const body = document.getText("body");
+        if (body.length === 0) body.insert(0, "Welcome!");
+      },
+    });
+  }
+}
+```
+
+If you seed documents in `onLoadDocument`, only do it when they are empty, as
+above. The saved state is already there, and would otherwise be seeded again on
+every load.
+
+Saved documents are kept until you delete them; nothing expires them. To keep
+documents in memory only, or to use a different store, remove
+`sqlitePersistence(state.storage)` from `src/HocuspocusDurableObject.ts`.
+
+### What is durable, and when
+
+An edit is durable once `afterStoreDocument` runs. Hocuspocus decides when to
+save:
+
+- **When the last client disconnects**, it saves pending edits straight away.
+- **While anyone is connected**, it saves 2 seconds after the last edit
+  (`debounce`). During continuous editing it saves at least every 12 seconds
+  (`maxDebounce` + `debounce`). A crash or deploy in that window loses the
+  unsaved edits on the server.
+
+Clients are not told when an edit is saved. `hasUnsyncedChanges === false` only
+means the server has applied it in memory. A client that still has the document
+open sends any missing edits when it reconnects.
+
+If a save fails, Hocuspocus logs the error and doesn't retry until the next edit.
+If the last client leaves before then, the unsaved edits are lost.
+
+Lower `debounce` and `maxDebounce` to shorten the window. Each save rewrites the
+whole document, so this writes more rows.
+
 ## The TipTap demo
 
 A browser-based collaborative editor that runs against this backend:
@@ -108,6 +162,7 @@ fall through to the DO.
 src/
   index.ts                    Worker entry — routes a room per DO
   HocuspocusDurableObject.ts  the DO transport + ?inspect endpoint
+  sqlitePersistence.ts        saves documents to the DO's SQLite database
 demo/                         Vite + TipTap collaborative editor
 test/                         Hocuspocus test suite, ported to run on the DO
 patches/                      a 3-line patch to @hocuspocus/server (see below)
@@ -127,6 +182,9 @@ inside `workerd` via `@cloudflare/vitest-pool-workers`, connecting the real
 Per-test hooks are injected into the live instance with `runInDurableObject`,
 which works because the test and the DO share an isolate. See `test/helpers.ts`.
 
+`test/sqlitePersistence.test.ts` is specific to this repo: it restarts the
+Durable Object between clients to check that documents survive.
+
 ## A note on the dependency patch
 
 `@hocuspocus/server`'s package barrel re-exports its Node `Server` class, which
@@ -140,10 +198,8 @@ touches protocol or hook logic. Rationale in [`DECISIONS.md`](./DECISIONS.md).
 
 - Standard (non-hibernating) WebSockets. The DO stays in memory while
   connections are open; WebSocket Hibernation is not yet used.
-- The DO is SQLite-backed (`new_sqlite_classes`), so `ctx.storage.sql` is
-  available — but persistence itself is left to the `onLoadDocument` /
-  `onStoreDocument` hooks; no storage adapter ships here yet. Documents live in
-  memory, so edits to an idle room are not yet durably persisted.
+- A crash can lose the last few seconds of edits while clients are connected. See
+  [what is durable, and when](#what-is-durable-and-when).
 - The demo's `?inspect` endpoint is unauthenticated by design (it's a demo).
   Gate it before exposing real data.
 

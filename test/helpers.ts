@@ -40,16 +40,44 @@ const uniqueRoom = () => `test-room-${Date.now()}-${counter++}`;
 export const newHocuspocus = async (
   configuration: Partial<Configuration> = {},
 ) => {
-  const room = uniqueRoom();
-  const id = testEnv.HOCUSPOCUS.idFromName(room);
-  const stub = testEnv.HOCUSPOCUS.get(id);
+  const server = connectToRoom(uniqueRoom());
 
   // Inject hooks into the live instance before any connection is opened.
-  await runInDurableObject(stub, (doInstance: any): void => {
+  await runInDurableObject(server.stub, (doInstance: any): void => {
     doInstance.instance.configure(configuration);
   });
 
+  return server;
+};
+
+const connectToRoom = (room: string) => {
+  const id = testEnv.HOCUSPOCUS.idFromName(room);
+  const stub = testEnv.HOCUSPOCUS.get(id);
+
   return { stub, room, WebSocketPolyfill: createBridge(stub) };
+};
+
+/**
+ * Abort the DO, as a crash or eviction would, and return a handle to the fresh
+ * instance that replaces it. Only DO storage survives: hooks injected through
+ * `newHocuspocus()` are gone, so the new instance runs its Worker's own
+ * configuration.
+ */
+export const restartHocuspocus = async (
+  server: Awaited<ReturnType<typeof newHocuspocus>>,
+) => {
+  const before = await runInDurableObject(server.stub, (doInstance) => doInstance);
+  // The aborted call itself always rejects.
+  await runInDurableObject(server.stub, (_, state) => state.abort("restart")).catch(
+    () => {},
+  );
+
+  // A stub stays broken after an abort, so look the room up again.
+  const restarted = connectToRoom(server.room);
+  const after = await runInDurableObject(restarted.stub, (doInstance) => doInstance);
+  if (after === before) throw new Error("Durable Object was not restarted");
+
+  return restarted;
 };
 
 /**
@@ -60,6 +88,12 @@ export const inspectServer = <T>(
   server: Awaited<ReturnType<typeof newHocuspocus>>,
   fn: (hocuspocus: any) => T,
 ): Promise<T> => runInDurableObject(server.stub, (doInstance: any) => fn(doInstance.instance));
+
+/** Read from the DO's storage. */
+export const inspectStorage = <T>(
+  server: Awaited<ReturnType<typeof newHocuspocus>>,
+  fn: (storage: DurableObjectStorage) => T,
+): Promise<T> => runInDurableObject(server.stub, (_, state) => fn(state.storage));
 
 /**
  * Connect a real `@hocuspocus/provider` to a DO-hosted Hocuspocus.

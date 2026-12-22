@@ -1,7 +1,8 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import WebSocket from "ws";
 import * as Y from "yjs";
-const url = "ws://localhost:8788/rooms/verify";
+// Rooms are persisted, so use a new one for each run.
+const url = `ws://localhost:8788/rooms/verify-${Date.now()}`;
 const mk = (doc, label) => new HocuspocusProvider({ url, name: "verify", document: doc, WebSocketPolyfill: WebSocket, onStatus: ({status}) => console.log(`[${label}] ${status}`) });
 const a = new Y.Doc(), b = new Y.Doc();
 const pa = mk(a, "A"), pb = mk(b, "B");

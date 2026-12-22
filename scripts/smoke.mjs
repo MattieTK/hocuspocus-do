@@ -5,7 +5,8 @@ import WebSocket from "ws";
 import * as Y from "yjs";
 
 const URL = "ws://localhost:8787";
-const NAME = "smoke-doc";
+// Documents are persisted, so use a new one for each run.
+const NAME = `smoke-doc-${Date.now()}`;
 
 const mkProvider = (doc, label) =>
   new HocuspocusProvider({

@@ -25,9 +25,9 @@ export default defineWorkersConfig({
         // so test-defined hook closures share a heap with the Hocuspocus
         // instance (injected via runInDurableObject).
         singleWorker: true,
-        // Our DO keeps document state in memory (no DO storage), so per-test
-        // isolated storage isn't needed — and disabling it avoids the
-        // storage-stacking assertion firing while connections are still open.
+        // Every test uses its own room, so per-test isolated storage isn't
+        // needed — and disabling it avoids the storage-stacking assertion
+        // firing while connections are still open.
         isolatedStorage: false,
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
