@@ -13,7 +13,7 @@
     {
       "tag": "v1",
       // SQLite-backed Durable Object: the current default backend, available on
-      // the free plan, and exposing ctx.storage.sql for future persistence.
+      // the free plan. Documents are saved to its database.
       "new_sqlite_classes": ["HocuspocusDurableObject"]
     }
   ]

@@ -81,28 +81,22 @@ const provider = new HocuspocusProvider({
 });
 ```
 
-## Keep documents across restarts (opt-in)
+## Persistence
 
-The default Worker holds documents in memory only. The example in
-[`examples/sqlite-persistence`](./examples/sqlite-persistence) also saves them
-to the Durable Object's own SQLite database, so an idle room comes back after
-the object is evicted or restarted:
+Each document is saved to its Durable Object's own SQLite database, so an idle
+room comes back after the object is evicted or restarted. This is on by default
+and needs no setup.
 
-```bash
-pnpm wrangler dev examples/sqlite-persistence/index.ts      # try it locally
-pnpm wrangler deploy examples/sqlite-persistence/index.ts   # instead of `pnpm deploy`
-```
-
-It uses the same `wrangler.jsonc`, class name and migration as the default
-Worker, so an existing deployment can switch to it. To add it to your own Durable
-Object, pass the extension to the constructor:
+To add your own hooks or extensions, subclass the Durable Object and export your
+class from the Worker in its place. Persistence stays on:
 
 ```ts
-export class HocuspocusDurableObject extends InMemoryHocuspocus {
+import { HocuspocusDurableObject as Base } from "./HocuspocusDurableObject.ts";
+
+export class HocuspocusDurableObject extends Base {
   constructor(state: DurableObjectState, env: unknown) {
     super(state, env, {
-      extensions: [sqlitePersistence(state.storage)],
-      // Your own hooks still run, after the extension's.
+      // Runs after the saved document has loaded.
       async onLoadDocument({ document }) {
         const body = document.getText("body");
         if (body.length === 0) body.insert(0, "Welcome!");
@@ -115,6 +109,10 @@ export class HocuspocusDurableObject extends InMemoryHocuspocus {
 If you seed documents in `onLoadDocument`, only do it when they are empty, as
 above. The saved state is already there, and would otherwise be seeded again on
 every load.
+
+Saved documents are kept until you delete them; nothing expires them. To keep
+documents in memory only, or to use a different store, remove
+`sqlitePersistence(state.storage)` from `src/HocuspocusDurableObject.ts`.
 
 ### What is durable, and when
 
@@ -164,7 +162,7 @@ fall through to the DO.
 src/
   index.ts                    Worker entry — routes a room per DO
   HocuspocusDurableObject.ts  the DO transport + ?inspect endpoint
-examples/sqlite-persistence/  opt-in: save documents to the DO's SQLite database
+  sqlitePersistence.ts        saves documents to the DO's SQLite database
 demo/                         Vite + TipTap collaborative editor
 test/                         Hocuspocus test suite, ported to run on the DO
 patches/                      a 3-line patch to @hocuspocus/server (see below)
@@ -184,8 +182,8 @@ inside `workerd` via `@cloudflare/vitest-pool-workers`, connecting the real
 Per-test hooks are injected into the live instance with `runInDurableObject`,
 which works because the test and the DO share an isolate. See `test/helpers.ts`.
 
-The suite runs twice: against the default Worker, and against the SQLite
-persistence example along with its own restart tests.
+`test/sqlitePersistence.test.ts` is specific to this repo: it restarts the
+Durable Object between clients to check that documents survive.
 
 ## A note on the dependency patch
 
@@ -200,10 +198,8 @@ touches protocol or hook logic. Rationale in [`DECISIONS.md`](./DECISIONS.md).
 
 - Standard (non-hibernating) WebSockets. The DO stays in memory while
   connections are open; WebSocket Hibernation is not yet used.
-- By default documents live in memory, so an idle room is lost when its DO is
-  evicted. Use the
-  [SQLite persistence example](#keep-documents-across-restarts-opt-in) to keep
-  them.
+- A crash can lose the last few seconds of edits while clients are connected. See
+  [what is durable, and when](#what-is-durable-and-when).
 - The demo's `?inspect` endpoint is unauthenticated by design (it's a demo).
   Gate it before exposing real data.
 

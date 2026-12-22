@@ -1,6 +1,7 @@
 import { Hocuspocus } from "@hocuspocus/server";
 import type { Configuration, WebSocketLike } from "@hocuspocus/server";
 import * as Y from "yjs";
+import { sqlitePersistence } from "./sqlitePersistence.ts";
 
 /**
  * Durable Object transport for Hocuspocus.
@@ -17,6 +18,9 @@ import * as Y from "yjs";
  * is carried in-band in each message), a single DO can serve several documents.
  * In production you would typically route one room per DO via the URL path; see
  * the Worker entry in `index.ts`.
+ *
+ * Documents are saved to the DO's own SQLite database, so a room survives the
+ * DO being evicted or restarted.
  */
 export class HocuspocusDurableObject {
   private hocuspocus: Hocuspocus;
@@ -31,7 +35,7 @@ export class HocuspocusDurableObject {
   >();
 
   constructor(
-    _state: DurableObjectState,
+    state: DurableObjectState,
     _env: unknown,
     configuration?: Partial<Configuration>,
   ) {
@@ -39,6 +43,12 @@ export class HocuspocusDurableObject {
       // Silence the Node startup screen path; irrelevant in a Worker.
       quiet: true,
       ...configuration,
+      // Added to the caller's extensions rather than overridable by them, so
+      // adding an unrelated extension can't silently turn persistence off.
+      extensions: [
+        sqlitePersistence(state.storage),
+        ...(configuration?.extensions ?? []),
+      ],
     });
   }
 

@@ -1,6 +1,7 @@
 import type { HocuspocusProvider } from "@hocuspocus/provider";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
+import { HocuspocusDurableObject } from "../src/HocuspocusDurableObject.ts";
 import {
   cleanupProviders,
   inspectServer,
@@ -11,9 +12,8 @@ import {
 } from "./helpers.ts";
 
 /**
- * Runs against examples/sqlite-persistence (see vitest.config.ts). Every
- * "fresh client" below has an empty Y.Doc, so anything it sees came from the
- * server.
+ * Every "fresh client" below has an empty Y.Doc, so anything it sees came from
+ * the server.
  */
 
 afterEach(() => cleanupProviders());
@@ -66,7 +66,7 @@ const unloaded = (server: TestServer) =>
     expect(await inspectServer(server, (h) => h.getDocumentsCount())).toBe(0),
   );
 
-describe("SQLite persistence example", () => {
+describe("SQLite persistence", () => {
   it("restores concurrent edits into a fresh client after a restart", async () => {
     const server = await newHocuspocus({ debounce: 50 });
     const otherRoom = await newHocuspocus({ debounce: 50 });
@@ -200,6 +200,25 @@ describe("SQLite persistence example", () => {
     await inspectServer(restarted, (h) => void h.configure(hooks));
     expect(text(await connect(restarted))).toBe("seed + edit");
     expect(seen).toEqual(["load:", "store:seed + edit", "load:seed + edit"]);
+  });
+
+  it("stays on when a subclass passes its own extensions", async () => {
+    const server = await newHocuspocus();
+    const onStoreDocument = vi.fn(async () => {});
+
+    await inspectStorage(server, async (storage) => {
+      const { instance } = new HocuspocusDurableObject(
+        { storage } as DurableObjectState,
+        {},
+        { extensions: [{ onStoreDocument }] },
+      );
+      const direct = await instance.openDirectConnection(NAME);
+      await direct.transact((doc) => doc.getText("body").insert(0, "kept"));
+      await direct.disconnect();
+    });
+
+    expect(onStoreDocument).toHaveBeenCalled();
+    expect(text(await connect(await restartHocuspocus(server)))).toBe("kept");
   });
 });
 

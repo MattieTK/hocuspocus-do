@@ -79,12 +79,16 @@ and rehydrating the document (and re-establishing awareness) on every wake –
 changing correctness assumptions the core relies on. That is a worthwhile
 cost/scale optimisation but a separate piece of work, deliberately deferred.
 
-## Persistence: an example, not a default
+## Persistence: on by default
 
-`examples/sqlite-persistence` is a Hocuspocus extension built on the existing
+`src/sqlitePersistence.ts` is a Hocuspocus extension built on the existing
 `onLoadDocument` and `onStoreDocument` hooks. The transport and the protocol
-don't change, and the default Worker stays in-memory.
+don't change.
 
+- **It is on by default.** Durable Objects are evicted when idle, so without it a
+  room is lost soon after everyone leaves. The DO is already SQLite-backed, so it
+  needs no extra setup. The constructor adds it alongside any extensions you
+  pass, so adding one can't silently turn it off.
 - **The full Yjs state is stored, not JSON.** `encodeStateAsUpdate` keeps client
   IDs, clocks and deletions, so a returning client merges with the restored
   document instead of duplicating its content.
