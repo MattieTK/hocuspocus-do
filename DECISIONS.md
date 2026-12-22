@@ -79,6 +79,21 @@ and rehydrating the document (and re-establishing awareness) on every wake –
 changing correctness assumptions the core relies on. That is a worthwhile
 cost/scale optimisation but a separate piece of work, deliberately deferred.
 
+## Persistence: an example, not a default
+
+`examples/sqlite-persistence` is a Hocuspocus extension built on the existing
+`onLoadDocument` and `onStoreDocument` hooks. The transport and the protocol
+don't change, and the default Worker stays in-memory.
+
+- **The full Yjs state is stored, not JSON.** `encodeStateAsUpdate` keeps client
+  IDs, clocks and deletions, so a returning client merges with the restored
+  document instead of duplicating its content.
+- **Each save replaces the document's rows.** An append-only update log would
+  write less per save, but needs compaction. A replaced snapshot can't grow
+  without bound, and saving it again changes nothing.
+- **Save timing is left to Hocuspocus.** That means there is a window in which an
+  acknowledged edit is not yet durable. The README describes it.
+
 ## Routing: one room per DO
 
 The Worker routes by URL path to a DO (`idFromName(pathname)`), while the full
