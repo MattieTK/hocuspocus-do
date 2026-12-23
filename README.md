@@ -48,7 +48,7 @@ why standard WebSockets over Hibernation) are written up in
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MattieTK/hocuspocus-do)
 
-The button deploys the **collaboration backend** (`wrangler.jsonc`) to your
+The button deploys the **collaboration backend** to your
 account — a WebSocket Yjs server with no UI. The Durable Object is SQLite-backed,
 so it works on the **free plan**.
 
@@ -58,15 +58,15 @@ Or do it manually:
 git clone https://github.com/MattieTK/hocuspocus-do
 cd hocuspocus-do
 pnpm install
-pnpm wrangler login     # authenticate against your own account
-pnpm deploy             # deploys the backend (wrangler.jsonc)
-pnpm demo:deploy        # builds + deploys the full editor demo (wrangler.demo.jsonc)
+pnpm cf auth login      # authenticate against your own account
+pnpm deploy             # deploys the backend (cloudflare.config.ts)
+pnpm demo:deploy        # builds + deploys the full editor demo (--mode demo)
 ```
 
 `pnpm deploy` gives you a backend at `https://hocuspocus-do.<your-subdomain>.workers.dev`.
 `pnpm demo:deploy` gives you the editor demo at
 `https://hocuspocus-do-demo.<your-subdomain>.workers.dev`. Rename the workers in
-the config files if you like; nothing is tied to a specific account.
+`cloudflare.config.ts` if you like; nothing is tied to a specific account.
 
 ## Use it as a backend
 
@@ -140,7 +140,7 @@ whole document, so this writes more rows.
 A browser-based collaborative editor that runs against this backend:
 
 ```bash
-pnpm demo        # builds the frontend and starts wrangler dev on :8787
+pnpm demo        # builds the frontend and starts cf dev on :8787
 ```
 
 Open <http://localhost:8787>, click **New room**, then open the link in another
@@ -153,8 +153,8 @@ update as you edit. That panel is backed by the DO's `?inspect` endpoint.
 
 The demo (`demo/`) is a Vite-built [TipTap](https://tiptap.dev) editor using the
 `Collaboration` and `CollaborationCursor` extensions over a `HocuspocusProvider`,
-served as static assets by the Worker (`wrangler.demo.jsonc`); WebSocket upgrades
-fall through to the DO.
+served as static assets by the Worker (the `demo` mode of `cloudflare.config.ts`);
+WebSocket upgrades fall through to the DO.
 
 ## Project structure
 
@@ -166,8 +166,10 @@ src/
 demo/                         Vite + TipTap collaborative editor
 test/                         Hocuspocus test suite, ported to run on the DO
 patches/                      a 3-line patch to @hocuspocus/server (see below)
-wrangler.jsonc                backend config (used by tests and `pnpm deploy`)
-wrangler.demo.jsonc           demo config (static assets + DO)
+cloudflare.config.ts          Worker config for cf: the backend, or the demo
+                              with `--mode demo` (static assets + DO)
+vite.config.mts               builds the Worker for `cf dev`/`cf build`/`cf deploy`
+wrangler.jsonc                Wrangler config, read by the test suite
 ```
 
 ## Testing

@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 
-// Builds the demo SPA into ../public, which wrangler.demo.jsonc serves as static
-// assets. WebSocket requests (/rooms/*) fall through to the Worker → DO.
+// Builds the demo SPA into ../public, which the demo Worker (`--mode demo`)
+// serves as static assets. WebSocket requests (/rooms/*) fall through to the
+// Worker → DO.
 export default defineConfig({
   root: import.meta.dirname,
   base: "/",
