@@ -1,5 +1,5 @@
 // End-to-end smoke test: two real @hocuspocus/provider clients sync a Yjs
-// document through the Durable Object running under `wrangler dev`.
+// document through the Durable Object running under `pnpm dev`.
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import WebSocket from "ws";
 import * as Y from "yjs";
